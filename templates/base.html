@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Attendance System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <header>
+      <h1>Attendance Management System</h1>
+      <nav>
+        <a class="{% if request.endpoint == 'register_student' %}active{% endif %}" href="{{ url_for('register_student') }}">Register Student</a> |
+        <a class="{% if request.endpoint == 'deregister_student' %}active{% endif %}" href="{{ url_for('deregister_student') }}">Remove Student</a> |
+        <a class="{% if request.endpoint == 'attendance_login' %}active{% endif %}" href="{{ url_for('attendance_login') }}">Student Check-In</a> |
+        <a class="{% if request.endpoint == 'attendance_register' %}active{% endif %}" href="{{ url_for('attendance_register') }}">Attendance Register</a> |
+        <a class="{% if request.endpoint == 'manage_subjects' %}active{% endif %}" href="{{ url_for('manage_subjects') }}">Subjects <span class="badge">{{ subject_count }}</span></a> |
+        <a class="{% if request.endpoint == 'subject_percentages' %}active{% endif %}" href="{{ url_for('subject_percentages') }}">Subject Percentages</a>
+      </nav>
+    </header>
+
+    <main>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, m in messages %}
+            <div class="flash {{ category }}">{{ m }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+      <small>Simple Flask app — local use only.</small>
+    </footer>
+  </body>
+</html>

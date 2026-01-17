@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Subject Percentages</h2>
+<form method="get" action="{{ url_for('subject_percentages') }}" id="subjectForm">
+  <label>Subject:
+    <select name="subject" id="subjectSelect">
+      {% for sub in subjects %}
+        <option value="{{ sub.id }}" {% if sub.id == subject.id %}selected{% endif %}>{{ sub.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Show</button>
+  <div style="display:inline-block;margin-left:12px;">
+    <a class="download-btn" href="{{ url_for('download_subject_percentages') }}?subject={{ subject.id }}&format=csv">Download CSV</a>
+    <a class="download-btn" href="{{ url_for('download_subject_percentages') }}?subject={{ subject.id }}&format=excel">Download Excel</a>
+  </div>
+</form>
+
+{% if rows %}
+  <p><strong>Total classes for {{ subject.name }}:</strong> {{ rows[0].total_classes if rows|length > 0 else 0 }}</p>
+  <table>
+    <thead>
+      <tr><th>Roll No</th><th>Name</th><th>Present Count</th><th>Total Classes</th><th>Percentage</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.roll_no }}</td>
+          <td>{{ r.name }}</td>
+          <td>{{ r.present_count }}</td>
+          <td>{{ r.total_classes }}</td>
+          <td>
+            {% if r.percentage is not none %}
+              {% if r.percentage >= 75 %}
+                <span class="percentage-badge badge-high">{{ r.percentage }}%</span>
+              {% elif r.percentage >= 50 %}
+                <span class="percentage-badge badge-mid">{{ r.percentage }}%</span>
+              {% else %}
+                <span class="percentage-badge badge-low">{{ r.percentage }}%</span>
+              {% endif %}
+            {% else %}
+              <span class="percentage-badge badge-na">N/A</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>No data available for this subject yet.</p>
+{% endif %}
+
+{% endblock %}

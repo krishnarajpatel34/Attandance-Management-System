@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Attendance Register</h2>
+<form method="get" action="{{ url_for('attendance_register') }}" id="dateForm">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+    <label>Choose date: <input type="date" name="date" value="{{ selected_date.isoformat() }}"></label>
+
+    <label>Subject:
+      <select name="subject" id="subjectSelect">
+        {% for sub in subjects %}
+          <option value="{{ sub.id }}" {% if sub.id == selected_subject_id %}selected{% endif %}>{{ sub.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <span class="subject-badge">{{ (subjects|selectattr('id','equalto',selected_subject_id)|list)[0].name if subjects and selected_subject_id else 'All Subjects' }}</span>
+      <button type="submit">Show</button>
+      <a id="downloadPdf" class="download-btn" href="{{ url_for('download_report') }}?date={{ selected_date.isoformat() }}&subject={{ selected_subject_id }}">Download PDF</a>
+      <a id="downloadExcel" class="download-btn" href="{{ url_for('download_excel') }}?date={{ selected_date.isoformat() }}&subject={{ selected_subject_id }}" style="margin-left: 8px;">Download Excel</a>
+    </div>
+  </div>
+</form>
+
+<div style="margin-top:12px;display:flex;gap:12px;align-items:center;">
+  <input id="studentSearch" type="search" placeholder="Search by roll or name" style="flex:1;max-width:360px;padding:10px;border-radius:8px;border:1px solid #ddd;">
+  <div style="color:#666;font-weight:600">Total students: <span id="studentCount">{{ records|length }}</span></div>
+</div>
+<div class="summary-panel">
+  <div class="summary-item">Present: <span class="value">{{ present_count }}</span></div>
+  <div class="summary-item">Absent: <span class="value">{{ absent_count }}</span></div>
+  <div class="summary-item">Percentage: <span id="percentValue" class="value">{% if percentage is not none %}{{ percentage|round(2) }}%{% else %}N/A{% endif %}</span></div>
+  <div class="progress" aria-hidden="true"><div class="fill" style="width: {% if percentage is not none %}{{ percentage }}%{% else %}0%{% endif %}"></div></div>
+</div>
+<div id="attendanceContainer">
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Roll No</th>
+          <th>Name</th>
+          <th>Program</th>
+          <th class="text-center">Attendance</th>
+        </tr>
+      </thead>
+      <tbody id="studentList">
+        {% for r in records %}
+          <tr data-student-id="{{ r.id }}" data-present="{{ r.present|lower }}">
+            <td>{{ r.roll_no }}</td>
+            <td>{{ r.name }}</td>
+            <td>{{ r.program }}</td>
+            <td class="text-center">
+              <button type="button" title="Mark Present" class="attendance-btn present-btn {% if r.present %}active{% endif %}" data-status="present">P</button>
+              <button type="button" title="Mark Absent" class="attendance-btn absent-btn {% if not r.present %}active{% endif %}" data-status="absent">A</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if records %}
+    <div class="button-container">
+      <button type="button" id="finalMarkBtn" class="final-btn">Final Mark Present</button>
+    </div>
+  {% else %}
+    <p>No students registered.</p>
+  {% endif %}
+</div>
+
+<script>
+// Handle attendance button clicks
+document.querySelectorAll('.attendance-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    const row = this.closest('tr');
+    
+    // Remove active class from both buttons in this row
+    row.querySelectorAll('.attendance-btn').forEach(b => b.classList.remove('active'));
+    
+    // Add active class to clicked button
+    this.classList.add('active');
+  });
+});
+
+// Initialize button states based on data attributes
+function initializeButtonStates() {
+  document.querySelectorAll('#studentList tr').forEach(row => {
+    const present = row.dataset.present === 'true';
+    const presentBtn = row.querySelector('.present-btn');
+    const absentBtn = row.querySelector('.absent-btn');
+    
+    // Reset both buttons
+    presentBtn.classList.remove('active');
+    absentBtn.classList.remove('active');
+    
+    // Set active state based on attendance record
+    if (present) {
+      presentBtn.classList.add('active');
+    } else {
+      // Only mark absent if there's an attendance record (present is false)
+      const studentId = row.dataset.studentId;
+      const existingRecord = row.dataset.present !== 'false' || present;
+      if (!present && row.dataset.present) {
+        absentBtn.classList.add('active');
+      }
+    }
+  });
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+  initializeButtonStates();
+  // Set progress bar width if percentage available
+  const percent = {{ percentage if percentage is not none else 'null' }};
+  if (percent !== null) {
+    document.querySelectorAll('.progress .fill').forEach(el => el.style.width = percent + '%');
+    const e = document.getElementById('percentValue');
+    if (e) e.textContent = Math.round(percent * 100) / 100 + '%';
+  }
+});
+
+// Submit the date form when subject changes
+const subjectSelect = document.getElementById('subjectSelect');
+if (subjectSelect) {
+  subjectSelect.addEventListener('change', function() {
+    document.getElementById('dateForm').submit();
+  });
+}
+
+// Student search filter
+const searchInput = document.getElementById('studentSearch');
+function filterStudents() {
+  const q = searchInput.value.toLowerCase().trim();
+  const rows = document.querySelectorAll('#studentList tr');
+  let visible = 0;
+  rows.forEach(row => {
+    const roll = row.children[0].textContent.toLowerCase();
+    const name = row.children[1].textContent.toLowerCase();
+    if (!q || roll.includes(q) || name.includes(q)) {
+      row.style.display = '';
+      visible += 1;
+    } else {
+      row.style.display = 'none';
+    }
+  });
+  document.getElementById('studentCount').textContent = visible;
+}
+if (searchInput) {
+  searchInput.addEventListener('input', filterStudents);
+}
+
+// Handle final mark button
+document.getElementById('finalMarkBtn').addEventListener('click', function() {
+  const attendanceData = {};
+  const rows = document.querySelectorAll('#studentList tr');
+  
+  let allMarked = true;
+  rows.forEach(row => {
+    if (row.style.display === 'none') return; // skip filtered rows
+    const studentId = row.dataset.studentId;
+    const activeBtn = row.querySelector('.attendance-btn.active');
+    
+    if (!activeBtn) {
+      allMarked = false;
+      return;
+    }
+    
+    attendanceData[studentId] = activeBtn.dataset.status;
+  });
+  
+  if (!allMarked) {
+    alert('Please mark all visible students as Present or Absent.');
+    return;
+  }
+  
+  const selectedDate = document.querySelector('input[name="date"]').value;
+  const selectedSubjectId = subjectSelect ? subjectSelect.value : null;
+
+  // Send data to server
+  fetch('{{ url_for("mark_attendance") }}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      date: selectedDate,
+      subject_id: selectedSubjectId,
+      attendance: attendanceData
+    })
+  })
+  .then(response => response.json())
+  .then(data => {
+    if (data.success) {
+      alert('Attendance marked successfully!');
+      // Reload the page to show updated data with subject filter
+      location.reload();
+    } else {
+      alert('Error: ' + data.message);
+    }
+  })
+  .catch(error => {
+    console.error('Error:', error);
+    alert('An error occurred while marking attendance.');
+  });
+});
+</script>
+
+{% endblock %}

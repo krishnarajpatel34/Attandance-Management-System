@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>Manage Subjects</h2>
+<form method="post" action="{{ url_for('manage_subjects') }}" class="subject-form">
+  <input type="hidden" name="action" value="add">
+  <label>Name: <input type="text" name="name" required></label>
+  <label style="margin-left:12px;">Code: <input type="text" name="code"></label>
+  <button type="submit">Add Subject</button>
+</form>
+
+<h3>Existing Subjects</h3>
+{% if subjects %}
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Code</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      {% for s in subjects %}
+        <tr>
+          <td>{{ s.name }}</td>
+          <td>{{ s.code or '' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('manage_subjects') }}" style="display:inline-block;margin-right:8px;">
+              <input type="hidden" name="action" value="rename">
+              <input type="hidden" name="subject_id" value="{{ s.id }}">
+              <input type="text" name="new_name" placeholder="New name" required>
+              <input type="text" name="new_code" placeholder="New code" style="width:80px;">
+              <button type="submit">Rename</button>
+            </form>
+            <form method="post" action="{{ url_for('manage_subjects') }}" style="display:inline-block;" onsubmit="return confirm('Delete subject {{ s.name }}? This will unset the subject on related attendance records.');">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="subject_id" value="{{ s.id }}">
+              <button type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>No subjects yet. Add a subject above.</p>
+{% endif %}
+
+{% endblock %}
